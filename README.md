@@ -1,0 +1,239 @@
+# Agricultural Irrigation Requirement Prediction – MLOps
+
+An end-to-end machine learning project that predicts the irrigation water requirement of an agricultural field in litres using field, crop, soil, and weather information. The project demonstrates an MLOps workflow covering dataset versioning, data preparation, feature engineering, model training and evaluation, experiment tracking, model serving, and automated testing.
+
+## Project Objective
+
+The goal is to estimate the next-day irrigation requirement for a field. The prediction is based on:
+
+- Field area
+- Crop type
+- Soil moisture
+- Temperature
+- Humidity
+- Rainfall
+- Wind speed
+
+The API returns the predicted irrigation requirement in **litres**.
+
+## Project Workflow
+
+1. **Dataset creation and versioning** – maintain Version 1 and Version 2 irrigation datasets, along with a held-out dataset for evaluation.
+2. **Data preprocessing** – handle missing values and prepare numerical and categorical inputs.
+3. **Feature engineering** – derive moisture deficit, weather demand, and crop water factor.
+4. **Feature preparation** – transform numerical and categorical features for model training.
+5. **Model development** – train and compare Random Forest regression models.
+6. **Experiment tracking and model registry** – use MLflow to record experiments and manage model versions.
+7. **Workflow automation** – use Prefect in the notebook workflow to orchestrate the MLOps pipeline.
+8. **Model serving** – expose predictions through a FastAPI application.
+9. **Continuous integration** – run automated API tests through GitHub Actions.
+
+## Feature Engineering
+
+The project derives the following features:
+
+| Feature | Calculation / Description |
+|---|---|
+| `moisture_deficit` | `100 - soil_moisture` |
+| `weather_demand` | `0.5 × temperature - 0.15 × humidity + 0.3 × wind_speed - 0.2 × rainfall` |
+| `crop_water_factor` | Rice: 1.2, Wheat: 0.9, Maize: 1.0 |
+
+The preprocessing workflow uses imputation, scaling, and one-hot encoding for the model inputs.
+
+## Model
+
+The notebook develops Random Forest regression models using different dataset versions and compares their validation and held-out performance. The selected production model is saved at:
+
+`models/production_model.pkl`
+
+The model predicts a non-negative irrigation requirement in litres.
+
+## Repository Structure
+
+```text
+Agricultural-Irrigation-MLOps/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── api/
+│   └── app.py
+├── data/
+│   ├── heldout.csv
+│   ├── irrigation_v1.csv
+│   └── irrigation_v2.csv
+├── features/
+│   ├── engineered_features.csv
+│   └── engineered_features.parquet
+├── models/
+│   └── production_model.pkl
+├── tests/
+│   └── test_api.py
+├── workflows/
+│   └── ci.yml
+├── Agricultural_Irrigation_MLOps.ipynb
+├── Agricultural_Irrigation_MLOps_Report.pdf
+└── requirements.txt
+```
+
+## Technologies Used
+
+- **Python** – project implementation
+- **Pandas and NumPy** – data handling
+- **Scikit-learn** – preprocessing and Random Forest regression
+- **MLflow** – experiment tracking and model registry in the notebook workflow
+- **Prefect** – workflow orchestration in the notebook workflow
+- **FastAPI and Pydantic** – prediction API and input validation
+- **Joblib** – loading the saved production model
+- **Pytest** – API testing
+- **GitHub Actions** – continuous integration
+
+## Setup and Run Locally
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/kasim3258/Agricultural-Irrigation-MLOps.git
+cd Agricultural-Irrigation-MLOps
+```
+
+### 2. Create and activate a virtual environment (recommended)
+
+**Windows**
+
+```bash
+python -m venv .venv
+.venv\\Scripts\\activate
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 4. Start the API
+
+Run this command from the repository root:
+
+```bash
+uvicorn app:app --app-dir api --reload
+```
+
+The API will be available at:
+
+- API base URL: `http://127.0.0.1:8000`
+- Interactive Swagger documentation: `http://127.0.0.1:8000/docs`
+- Health endpoint: `http://127.0.0.1:8000/health`
+
+> The API loads `models/production_model.pkl` when the application starts. Ensure that this model file is present before starting the API.
+
+## API Usage
+
+### Health check
+
+**Request**
+
+```http
+GET /health
+```
+
+**Response**
+
+```json
+{
+  "status": "healthy"
+}
+```
+
+### Predict irrigation requirement
+
+**Request**
+
+```http
+POST /predict
+Content-Type: application/json
+```
+
+**Example request body**
+
+```json
+{
+  "field_area": 1000,
+  "crop_type": "Rice",
+  "soil_moisture": 30,
+  "temperature": 35,
+  "humidity": 45,
+  "rainfall": 1,
+  "wind_speed": 12
+}
+```
+
+**Example response format**
+
+```json
+{
+  "irrigation_requirement_litres": 123.45,
+  "unit": "litres"
+}
+```
+
+The numeric value above illustrates the response format; the actual prediction is generated by the saved model.
+
+### Input validation
+
+The API validates the following inputs:
+
+- `field_area` must be greater than zero.
+- `soil_moisture` and `humidity` must be between 0 and 100.
+- `rainfall` and `wind_speed` must be non-negative.
+- Supported crop types are `Rice`, `Wheat`, and `Maize`.
+
+## Run Tests
+
+From the repository root:
+
+```bash
+pytest tests/ -v
+```
+
+The API tests cover the health endpoint, a valid prediction, invalid field area, invalid soil moisture, and an unsupported crop type.
+
+## Continuous Integration
+
+The GitHub Actions workflow is configured to run on pushes and pull requests targeting the `main` branch. It checks out the repository, sets up Python, installs dependencies, and runs the automated tests.
+
+Workflow file: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+
+## Project Files
+
+- [Jupyter Notebook](Agricultural_Irrigation_MLOps.ipynb) – end-to-end project implementation and MLOps experiments.
+- [Project Report](Agricultural_Irrigation_MLOps_Report.pdf) – detailed project documentation.
+- [FastAPI Application](api/app.py) – prediction and health endpoints.
+- [API Tests](tests/test_api.py) – automated endpoint tests.
+
+## Future Improvements
+
+- Train and validate with real field and weather datasets.
+- Add time-series and evapotranspiration-related input features.
+- Monitor model performance and data drift after deployment.
+- Automate model retraining and deployment based on monitoring results.
+
+## Author
+
+**Kasim Vali Chabolu**  
+B.Tech – Computer Science and Engineering  
+Vignan's Foundation for Science, Technology & Research
+
+**GitHub:** [@kasim3258](https://github.com/kasim3258)
+
+---
+
+If you use or build on this project, please cite or link to this repository.
